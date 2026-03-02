@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MINHA MOTTU</title>
+
+<style>
+body{
+  margin:0;
+  font-family:Arial,Helvetica,sans-serif;
+  background:#000 url('./rl-controle.png') no-repeat center center fixed;
+  background-size:cover;
+}
+.overlay{
+  min-height:100vh;
+  background:rgba(0,0,0,0.55);
+  padding:12px;
+}
+.card{
+  max-width:520px;
+  margin:auto;
+  background:#fff;
+  border-radius:16px;
+  padding:14px;
+}
+h1{font-size:18px;margin:4px 0}
+h2{font-size:15px;margin:12px 0 6px}
+input,button,textarea{
+  width:100%;
+  padding:10px;
+  margin-top:6px;
+  border-radius:10px;
+  border:1px solid #ccc;
+  font-size:14px;
+}
+button{
+  background:#111827;
+  color:#fff;
+  border:none;
+}
+.secondary{background:#374151}
+.item{
+  border:1px solid #ddd;
+  border-radius:10px;
+  padding:8px;
+  margin-top:6px;
+  font-size:13px;
+}
+.alert{color:#dc2626;font-weight:bold}
+.barra{
+  height:14px;
+  background:#e5e7eb;
+  border-radius:8px;
+  overflow:hidden;
+  margin-top:6px;
+}
+.barra div{height:100%}
+.footer{font-size:11px;color:#777;text-align:center;margin-top:8px}
+</style>
+</head>
+
+<body>
+<div class="overlay">
+<div class="card">
+
+<h1>MINHA MOTTU</h1>
+<img src="./mottu110i.png" style="width:100%;max-height:120px;object-fit:contain;margin-bottom:8px;">
+
+<h2>Troca de óleo</h2>
+<input id="kmAtual" type="number" placeholder="Km atual no painel">
+<input id="kmUltima" type="number" placeholder="Km da última troca">
+<input id="intervalo" type="number" value="500" placeholder="Intervalo (km)">
+<button id="btnRegistrarOleo">Registrar troca de óleo</button>
+
+<div id="resultadoOleo"></div>
+<div id="listaOleo"></div>
+<button id="btnLimparOleo" class="secondary">Limpar histórico de óleo</button>
+
+<h2>Consumo de combustível</h2>
+<input id="kmInicio" type="number" placeholder="Km início">
+<input id="kmFim" type="number" placeholder="Km fim">
+<input id="litros" type="number" step="0.01" placeholder="Litros">
+<button id="btnAddAbast">Adicionar abastecimento</button>
+
+<div id="mediaGeral"></div>
+<div id="lista"></div>
+<button id="btnLimparAbast" class="secondary">Limpar todos abastecimentos</button>
+
+<h2>Minhas anotações</h2>
+<textarea id="anotacoes" placeholder="Escreva aqui..."></textarea>
+<button id="btnSalvarNotas" class="secondary">Salvar anotações</button>
+
+<div class="footer">BY:Raul fereira</div>
+
+</div>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', ()=>{
+
+let abastecimentos = JSON.parse(localStorage.getItem('abastecimentos')||'[]');
+let trocasOleo = JSON.parse(localStorage.getItem('trocasOleo')||'[]');
+
+const kmAtual = document.getElementById('kmAtual');
+const kmUltima = document.getElementById('kmUltima');
+const intervalo = document.getElementById('intervalo');
+const resultadoOleo = document.getElementById('resultadoOleo');
+const listaOleo = document.getElementById('listaOleo');
+
+function salvarOleo(){
+  localStorage.setItem('trocasOleo',JSON.stringify(trocasOleo));
+}
+
+function renderOleo(){
+  listaOleo.innerHTML='';
+  if(trocasOleo.length===0) return;
+
+  trocasOleo.forEach((t,i)=>{
+    const d=document.createElement('div');
+    d.className='item';
+    d.innerHTML=
+      'Data: '+t.data+'<br>'+
+      'Km troca: '+t.km+'<br>'+
+      'Próxima: '+t.proxima+' km<br>'+
+      '<button data-i="'+i+'" class="delOleo">Excluir</button>';
+    listaOleo.appendChild(d);
+  });
+}
+
+function atualizarOleo(){
+  const atual=Number(kmAtual.value);
+  const ultima = trocasOleo.length ? trocasOleo[0].km : Number(kmUltima.value);
+  const inter=Number(intervalo.value);
+
+  if(!atual || !ultima || !inter){
+    resultadoOleo.innerHTML='';
+    return;
+  }
+
+  const rodado = atual-ultima;
+  const restante = inter-rodado;
+  const proxima = ultima+inter;
+
+  let prog = rodado/inter;
+  if(prog<0) prog=0;
+  if(prog>1) prog=1;
+
+  let cor='#16a34a';
+  if(prog>=0.7 && prog<0.9) cor='#facc15';
+  if(prog>=0.9) cor='#dc2626';
+
+  resultadoOleo.innerHTML=
+    'Base: '+ultima+' km<br>'+
+    'Rodado: '+rodado+' km<br>'+
+    'Próxima no painel: '+proxima+' km<br>'+
+    (restante<=0?'<span class="alert">Troca vencida</span>':'Faltam '+restante+' km')+
+    '<div class="barra"><div style="width:'+(prog*100)+'%;background:'+cor+'"></div></div>';
+}
+
+document.getElementById('btnRegistrarOleo').onclick=()=>{
+  const km=Number(kmUltima.value);
+  const inter=Number(intervalo.value);
+  if(!km||!inter) return alert('Preencha o km da troca e o intervalo');
+
+  const data=new Date().toLocaleDateString();
+  trocasOleo.unshift({km,intervalo:inter,proxima:km+inter,data});
+  salvarOleo();
+  renderOleo();
+  atualizarOleo();
+};
+
+document.getElementById('btnLimparOleo').onclick=()=>{
+  if(confirm('Apagar histórico de óleo?')){
+    trocasOleo=[];
+    salvarOleo();
+    renderOleo();
+    resultadoOleo.innerHTML='';
+  }
+};
+
+listaOleo.addEventListener('click',(e)=>{
+  if(e.target.classList.contains('delOleo')){
+    const i=e.target.getAttribute('data-i');
+    trocasOleo.splice(i,1);
+    salvarOleo();
+    renderOleo();
+    atualizarOleo();
+  }
+});
+
+kmAtual.oninput=atualizarOleo;
+kmUltima.oninput=atualizarOleo;
+intervalo.oninput=atualizarOleo;
+
+/* Abastecimento */
+
+const lista=document.getElementById('lista');
+const mediaGeral=document.getElementById('mediaGeral');
+
+function salvarAbast(){
+  localStorage.setItem('abastecimentos',JSON.stringify(abastecimentos));
+}
+
+function renderAbast(){
+  lista.innerHTML='';
+  let totalKm=0,totalL=0;
+
+  abastecimentos.forEach((a,i)=>{
+    const dist=a.kmFim-a.kmInicio;
+    const cons=dist/a.litros;
+    totalKm+=dist;
+    totalL+=a.litros;
+
+    const d=document.createElement('div');
+    d.className='item';
+    d.innerHTML=
+      'Distância: '+dist+' km<br>'+
+      'Litros: '+a.litros+'<br>'+
+      'Consumo: '+cons.toFixed(2)+' km/l<br>'+
+      '<button data-i="'+i+'" class="delAb">Excluir</button>';
+    lista.appendChild(d);
+  });
+
+  if(totalL>0){
+    mediaGeral.innerHTML='Média geral: '+(totalKm/totalL).toFixed(2)+' km/l';
+  }else{
+    mediaGeral.innerHTML='';
+  }
+}
+
+document.getElementById('btnAddAbast').onclick=()=>{
+  const ki=Number(document.getElementById('kmInicio').value);
+  const kf=Number(document.getElementById('kmFim').value);
+  const l=Number(document.getElementById('litros').value);
+
+  if(kf<=ki||l<=0) return alert('Dados inválidos');
+
+  abastecimentos.push({kmInicio:ki,kmFim:kf,litros:l});
+  salvarAbast();
+  renderAbast();
+};
+
+document.getElementById('btnLimparAbast').onclick=()=>{
+  if(confirm('Apagar todos abastecimentos?')){
+    abastecimentos=[];
+    salvarAbast();
+    renderAbast();
+  }
+};
+
+lista.addEventListener('click',(e)=>{
+  if(e.target.classList.contains('delAb')){
+    const i=e.target.getAttribute('data-i');
+    abastecimentos.splice(i,1);
+    salvarAbast();
+    renderAbast();
+  }
+});
+
+/* Anotações */
+
+const notas=document.getElementById('anotacoes');
+notas.value=localStorage.getItem('anotacoesRL')||'';
+
+document.getElementById('btnSalvarNotas').onclick=()=>{
+  localStorage.setItem('anotacoesRL',notas.value);
+  alert('Anotações salvas');
+};
+
+renderOleo();
+renderAbast();
+atualizarOleo();
+
+});
+</script>
+
+</body>
+</html>
